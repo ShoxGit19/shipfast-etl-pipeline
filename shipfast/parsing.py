@@ -136,13 +136,91 @@ def parse_amount(value) -> Decimal | None:
         raise NotImplementedError
 
 def parse_datetime(value) -> dt.datetime | None:
-    """T2. Parse datetime into Tashkent local time."""
-    raise NotImplementedError
+    """Parse supported timestamps into naive Tashkent local time."""
+
+    if value is None:
+        return None
+
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise ValueError("Invalid datetime type")
+
+    value = str(value).strip()
+
+    if not value:
+        return None
+
+    tashkent_tz = dt.timezone(dt.timedelta(hours=5))
+
+    if re.fullmatch(r"[0-9]{9,11}", value):
+        try:
+            timestamp = int(value)
+
+            return dt.datetime.fromtimestamp(
+                timestamp,
+                tz=tashkent_tz
+            ).replace(tzinfo=None)
+
+        except (ValueError, OverflowError, OSError) as exc:
+            raise ValueError("Invalid Unix timestamp") from exc
+
+    iso_pattern = (
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+        r"[ T][0-9]{2}:[0-9]{2}"
+        r"(?::[0-9]{2})?"
+        r"(?:Z|[+-][0-9]{2}:[0-9]{2})?"
+    )
+
+    if re.fullmatch(iso_pattern, value):
+        try:
+            parsed = dt.datetime.fromisoformat(value)
+
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(tashkent_tz)
+
+            return parsed.replace(tzinfo=None)
+
+        except (ValueError, OverflowError) as exc:
+            raise ValueError("Invalid ISO datetime") from exc
+
+    formats = (
+        ("%d.%m.%Y %H:%M:%S", r"[0-9]{2}\.[0-9]{2}\.[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}"),
+        ("%d.%m.%Y %H:%M", r"[0-9]{2}\.[0-9]{2}\.[0-9]{4} [0-9]{2}:[0-9]{2}"),
+        ("%m/%d/%Y %H:%M:%S", r"[0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}"),
+        ("%m/%d/%Y %H:%M", r"[0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}"),
+    )
+
+    for date_format, pattern in formats:
+        if re.fullmatch(pattern, value):
+            return dt.datetime.strptime(value, date_format)
+
+    raise ValueError(f"Invalid datetime format: {value}")
 
 
 def parse_date(value) -> dt.date | None:
-    """T2. Parse date."""
-    raise NotImplementedError
+    """Parse supported date formats into a date object."""
+
+    if value is None:
+        return None
+
+    if not isinstance(value, str):
+        raise ValueError("Invalid date type")
+
+    value = value.strip()
+
+    if not value:
+        return None
+
+    formats = (
+        ("%Y-%m-%d", r"[0-9]{4}-[0-9]{2}-[0-9]{2}"),
+        ("%d.%m.%Y", r"[0-9]{2}\.[0-9]{2}\.[0-9]{4}"),
+        ("%m/%d/%Y", r"[0-9]{2}/[0-9]{2}/[0-9]{4}"),
+    )
+
+    for date_format, pattern in formats:
+        if re.fullmatch(pattern, value):
+            return dt.datetime.strptime(value, date_format).date()
+
+    raise ValueError(f"Invalid date format: {value}")
 
 
 def parse_weight(value) -> float | None:
