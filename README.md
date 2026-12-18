@@ -1,3 +1,5 @@
+Repository: https://github.com/ShoxGit19/shipfast-etl-pipeline
+
 # Week 2 — Python for Data Engineering · ShipFast Logistics
 
 **Deadline: Sunday 20 December 2026, 23:59 (Tashkent time).** Submit on Datacademy.uz.
@@ -109,3 +111,43 @@ are in TASKS.md).
 - Libraries: the standard library, plus pandas, requests and psycopg (already in `requirements.txt`).
 - AI tools are allowed for learning and help. You must be able to explain every line in the defense.
 - Questions: ask in the discussion group. Answers are shared with everyone.
+
+## Implementation and verification
+
+T1–T10 implemented. Business rules remain in `DATASET.md` and `TASKS.md`.
+The mock API and the original parsing tests are unchanged.
+
+```bash
+python -m pytest -q
+python exploration.py --data data
+python -m shipfast.main --data data --out out --api-url http://localhost:8000 --api-key dev-key
+```
+
+`exploration.py` calls the same cleaning function as the pipeline and prints the
+reconciliation; importing it does not read files or run the pipeline.
+
+The PostgreSQL integration test is skipped unless `SHIPFAST_TEST_DSN` points to a
+disposable test database. It tests insert, re-run, older/equal/newer timestamps,
+NULL handling and transaction rollback. Do not point it at a production database.
+
+PowerShell example, using the DSN of your **separate test database**:
+
+```powershell
+$env:SHIPFAST_TEST_DSN = 'postgresql://USER:PASSWORD@localhost:PORT/TEST_DATABASE'
+python -m pytest -q
+Remove-Item Env:SHIPFAST_TEST_DSN
+```
+
+For loading the pipeline output, add `--dsn DSN`. Database operations use one
+transaction; the whole load is rolled back on failure. Equal timestamps do not update.
+
+Public dataset reconciliation:
+
+```text
+35680 raw = 28068 clean + 1970 rejected + 5642 removed duplicate versions
+Events: 44 files, 113140 nonblank lines, 263 bad, 3340 duplicates, 109537 retained
+Customers: 2500
+```
+
+When preparing the submission ZIP, explicitly exclude `data/`, `.venv/`, `out/`,
+IDE files and caches: ZIP tools do not automatically follow `.gitignore`.
