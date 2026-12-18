@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from decimal import Decimal, InvalidOperation, localcontext
 
@@ -119,22 +120,6 @@ def parse_amount(value) -> Decimal | None:
     except InvalidOperation as exc:
         raise ValueError("Invalid amount") from exc
 
-    def parse_datetime(value) -> dt.datetime | None:
-        """T2. Parse datetime into Tashkent local time."""
-        raise NotImplementedError
-
-    def parse_date(value) -> dt.date | None:
-        """T2. Parse date."""
-        raise NotImplementedError
-
-    def parse_weight(value) -> float | None:
-        """T3. Parse weight into kilograms."""
-        raise NotImplementedError
-
-    def normalize_phone(value) -> str | None:
-        """T3. Normalize Uzbek phone numbers."""
-        raise NotImplementedError
-
 def parse_datetime(value) -> dt.datetime | None:
     """Parse supported timestamps into naive Tashkent local time."""
 
@@ -155,10 +140,9 @@ def parse_datetime(value) -> dt.datetime | None:
         try:
             timestamp = int(value)
 
-            return dt.datetime.fromtimestamp(
-                timestamp,
-                tz=tashkent_tz
-            ).replace(tzinfo=None)
+            epoch = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+            parsed = epoch + dt.timedelta(seconds=timestamp)
+            return parsed.astimezone(tashkent_tz).replace(tzinfo=None)
 
         except (ValueError, OverflowError, OSError) as exc:
             raise ValueError("Invalid Unix timestamp") from exc
@@ -172,6 +156,9 @@ def parse_datetime(value) -> dt.datetime | None:
 
     if re.fullmatch(iso_pattern, value):
         try:
+            offset = re.search(r"[+-]([0-9]{2}):([0-9]{2})$", value)
+            if offset and (int(offset[1]) > 23 or int(offset[2]) > 59):
+                raise ValueError("Invalid timezone offset")
             parsed = dt.datetime.fromisoformat(value)
 
             if parsed.tzinfo is not None:
@@ -253,6 +240,9 @@ def parse_weight(value) -> float | None:
 
     if unit == "g":
         weight /= 1000
+
+    if not math.isfinite(weight):
+        raise ValueError("Weight is outside the supported numeric range")
 
     return round(weight, 3)
 
